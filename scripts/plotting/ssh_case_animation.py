@@ -80,8 +80,13 @@ zs = np.concatenate([np.abs(read_zeta(indices["wakeref"], t, mask))[::10, ::10].
 zmax = float(np.nanpercentile(zs, 99))
 print("wakeref zeta range +-", round(zmax, 2), "m")
 
-fig, axes = plt.subplots(1, 3, figsize=(24, 10), subplot_kw={"projection": ccrs.NorthPolarStereo()},
-                         layout="constrained")
+# Fixed axes positions (figure fractions) so the panels cannot move when tick labels change
+fig = plt.figure(figsize=(24, 10))
+PANEL_W, PANEL_H, PANEL_Y = 0.25, 0.78, 0.08
+CBAR_W, CBAR_Y, CBAR_H = 0.007, 0.2, 0.5
+axes = [fig.add_axes([x, PANEL_Y, PANEL_W, PANEL_H], projection=ccrs.NorthPolarStereo()) for x in (0.03, 0.34, 0.62)]
+cax_wake = fig.add_axes([0.285, CBAR_Y, CBAR_W, CBAR_H])
+cax_diff = fig.add_axes([0.90, CBAR_Y, CBAR_W, CBAR_H])
 pcm_wake = draw_map(axes[0], template, cmap=cmo.delta, vmin=-zmax, vmax=zmax)
 pcm_diff = [draw_map(ax, template, cmap=cmo.balance, vmin=-1, vmax=1) for ax in axes[1:1 + len(runs)]]
 for ax in axes:
@@ -89,10 +94,10 @@ for ax in axes:
 axes[0].set_title("wakeref")
 for ax, run in zip(axes[1:], runs):
     ax.set_title(f"{run} - wakeref")
-fig.colorbar(pcm_wake, ax=axes[0], orientation="vertical", label="SSH (m)", extend="both", shrink=0.8)
-cbar = fig.colorbar(pcm_diff[0], ax=axes[1:], orientation="vertical", label="SSH difference (m)",
-                    extend="both", shrink=0.8)
-title = fig.suptitle("")
+fig.colorbar(pcm_wake, cax=cax_wake, orientation="vertical", label="SSH (m)", extend="both")
+cbar = fig.colorbar(pcm_diff[0], cax=cax_diff, orientation="vertical", label="SSH difference (m)",
+                    extend="both")
+title = fig.suptitle("", y=0.97)
 
 out = Path(args.outdir)
 out.mkdir(parents=True, exist_ok=True)
