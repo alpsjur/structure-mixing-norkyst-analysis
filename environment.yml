@@ -14,5 +14,6 @@ dependencies:
   - cartopy
   - cmocean
   - gsw
+  - ffmpeg
   - xgcm
   - jupyterlab
