@@ -5,7 +5,10 @@ description: Precomputed quantities. Use these instead of recomputing from raw a
 
 # Precomputed files
 
-Location: `/lustre/storeB/project/nwp/havvind/structure_mixing/processed/` (sibling of `experiments/`). Open as described in `norkyst-data`.
+Location: `/lustre/storeB/project/nwp/havvind/structure_mixing/processed/<set>/<product>/` (sibling of `experiments/<set>/<run>/`), with `<set>` = `full`, `case1` or `case2`. Open as described in `norkyst-data`. In code: `analysis.io.OUTDIR` is `processed/full`; `set_dirs("case2")` returns the experiments and processed directories of a case set. All files below are in `processed/full/` unless stated otherwise.
+
+## Case-set files (`case1`, `case2`)
+- `processed/<set>/pea<depth>/pea_<run>_<set>.nc` (`pea50`, ...; `pea/` for the whole column), made by `scripts/computations/make_pea_case.py` from the hourly `his` files, including the ramp-up records of `his_0000` (from 18:00 the day before the case start). Same variable and attributes as the monthly PEA files below, but hourly records (one per unique `ocean_time`) and one file per run.
 
 ## Monthly anomaly files: `anom_<run>_<YYYY-MM>.nc`
 - Live in subfolder `anom/` within the processed data directory.

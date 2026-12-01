@@ -5,8 +5,15 @@ import numpy as np
 import xarray as xr
 
 ROOT = "/lustre/storeB/project/nwp/havvind/structure_mixing"
-BASE = f"{ROOT}/experiments"
-OUTDIR = f"{ROOT}/processed"
+EXPERIMENTS = f"{ROOT}/experiments"  # <set>/<run>/
+PROCESSED = f"{ROOT}/processed"  # <set>/<product>/
+BASE = f"{EXPERIMENTS}/full"  # full-period runs: BASE/<run>/
+OUTDIR = f"{PROCESSED}/full"  # full-period products: OUTDIR/<product>/
+
+
+def set_dirs(case):
+    """(experiments dir, processed dir) of a set, e.g. set_dirs("case2")."""
+    return f"{EXPERIMENTS}/{case}", f"{PROCESSED}/{case}"
 MASKS = f"{ROOT}/masks/windfarm_masks.nc"
 
 
