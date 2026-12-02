@@ -19,13 +19,13 @@ import matplotlib.pyplot as plt
 import numpy as np
 import xarray as xr
 
-from analysis.io import MASKS, OUTDIR
+from analysis.io import MASKS, OUTDIR, farm_names
 from map_example import save_fig
 
 RUNS = ["spar", "semisub"]
 LABELS = {"pea": "whole column", "pea50": "0-50 m", "pea100": "0-100 m", "pea150": "0-150 m"}
 masks = xr.open_dataset(MASKS)
-FARMS = [v for v in masks.data_vars if not v.endswith("_sectors")]
+FARMS = farm_names(masks)  # north to south
 
 
 def farm_slices(mask):

@@ -68,3 +68,9 @@ def write_records(fname, records, times, attrs):
                 nc["ocean_time"][k] = times[k]
                 for v in rec.data_vars:
                     nc[v][k] = rec[v].values[0]
+
+
+def farm_names(masks):
+    """Wind-farm names of a mask dataset, ordered north to south (by mean latitude of the mask cells)."""
+    farms = [v for v in masks.data_vars if not v.endswith("_sectors")]
+    return sorted(farms, key=lambda f: -float(masks.lat_rho.where(masks[f] > 0).mean()))

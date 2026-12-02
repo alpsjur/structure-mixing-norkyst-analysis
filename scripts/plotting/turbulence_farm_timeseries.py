@@ -20,14 +20,14 @@ import matplotlib.pyplot as plt
 import numpy as np
 import xarray as xr
 
-from analysis.io import MASKS, OUTDIR
+from analysis.io import MASKS, OUTDIR, farm_names
 from map_example import save_fig
 
 TURB_DIR = Path(OUTDIR) / "turbulence"
 SETS = {"semisub": (["0_25"], "0-25 m"), "spar": (["0_25", "25_130"], "0-130 m")}
 VARS = {"tke": ("TKE", "m$^2$ s$^{-2}$"), "gls": ("GLS (mean $\\psi$)", "")}
 masks = xr.open_dataset(MASKS)
-FARMS = [v for v in masks.data_vars if not v.endswith("_sectors")]
+FARMS = farm_names(masks)  # north to south
 
 
 def farm_slices(mask):

@@ -25,7 +25,7 @@ import numpy as np
 import xarray as xr
 
 from map_example import farm_outline, save_fig
-from analysis.io import BASE, MASKS, OUTDIR
+from analysis.io import BASE, MASKS, OUTDIR, farm_names
 
 DOWNSTREAM_MASKS = Path("files/windfarm_downstream_masks.nc")  # VM test copy; Lustre masks/ once finalised
 CURRENT_DIR = Path(OUTDIR) / "current"
@@ -35,7 +35,7 @@ ARROW_KM = 10.0  # length of the big mean-direction arrows, for display only
 
 masks = xr.open_dataset(MASKS)
 ext = xr.open_dataset(DOWNSTREAM_MASKS)
-FARMS = [v for v in masks.data_vars if not v.endswith("_sectors")]
+FARMS = farm_names(masks)  # north to south
 
 with xr.open_dataset(f"{BASE}/wakeref/norkyst_avg_0001.nc") as g:
     angle = g.angle.load()

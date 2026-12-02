@@ -34,6 +34,7 @@ description: Plotting conventions for the wind-farm mixing analysis.
 
 
 ## Standard figure sets
+- Wind-farm order: whenever several farms are shown together (rows, columns or grid panels), order them north to south by mean latitude of the mask cells: northernmost on top (one column), or first/left (several columns, then continue left to right, row by row). Currently Nordavind_C, Nordavind_D, Nordvest_C, Vestavind_B, Vestavind_F, Sorvest_F. Use `analysis.io.farm_names(masks)` instead of the mask variable order.
 - Map figures: 3 panels (run | wakeref | run - wakeref); run and wakeref share the colour scale and colorbar, the difference is taken per day then averaged. Monthly means are eddy-dominated, so also make whole-period means.
 - Plot each run only over its own structure depth range for current speed: semisub 0-25 m, spar 0-130 m. 
 - Farm time series (`scripts/plotting/*_farm_timeseries.py`): one row per wind farm (mask cells, daily mean), shared time axis; left column run and wakeref overlaid (grey = wakeref, blue = run), right column run - wakeref (red) with a zero line. Folders `<range>_timeseries`, `current_timeseries`.
