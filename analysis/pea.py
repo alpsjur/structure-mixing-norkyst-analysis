@@ -28,41 +28,58 @@ def pea_slab(temp, salt, zw, zr, lon, lat, zmin=None, zmax=None, ref="ts"):
     The integration is over the part of the water column between zmin and zmax
     (depths in m, negative down, relative to the surface). Default: whole column.
     """
+    return pea_slab_ranges(temp, salt, zw, zr, lon, lat, [(zmin, zmax)], ref)[0]
+
+
+def pea_slab_ranges(temp, salt, zw, zr, lon, lat, ranges, ref="ts"):
+    """As pea_slab, for several (zmin, zmax) ranges; the gsw state is computed once. Returns a list."""
     zr = zr - zw[-1]  # depth relative to the surface (removes zeta)
     zw = zw - zw[-1]
-    lo = zw[:-1]
-    hi = zw[1:]
-    if zmin is not None:
-        lo = np.maximum(lo, zmin)
-    if zmax is not None:
-        hi = np.minimum(hi, zmax)
-    dz = np.clip(hi - lo, 0, None)  # thickness of each layer inside the range
-    zc = 0.5 * (np.maximum(zw[:-1], lo) + np.minimum(zw[1:], hi))
 
     p = gsw.p_from_z(zr, lat)
     SA = gsw.SA_from_SP(salt, p, lon, lat)
     CT = gsw.CT_from_pt(SA, temp)
     rho = gsw.rho(SA, CT, 0.0)  # potential density: a mixed column has PEA=0 (no compressibility)
 
-    H = dz.sum(axis=0)
-    with np.errstate(invalid="ignore", divide="ignore"):
-        if ref == "ts":
-            rho_mean = gsw.rho((SA * dz).sum(axis=0) / H, (CT * dz).sum(axis=0) / H, 0.0)
-        else:
-            rho_mean = (rho * dz).sum(axis=0) / H
-        pea = (G * (rho_mean - rho) * zc * dz).sum(axis=0) / H
-    pea[H <= 0] = np.nan
-    return pea
+    out = []
+    for zmin, zmax in ranges:
+        lo = zw[:-1]
+        hi = zw[1:]
+        if zmin is not None:
+            lo = np.maximum(lo, zmin)
+        if zmax is not None:
+            hi = np.minimum(hi, zmax)
+        dz = np.clip(hi - lo, 0, None)  # thickness of each layer inside the range
+        zc = 0.5 * (np.maximum(zw[:-1], lo) + np.minimum(zw[1:], hi))
+
+        H = dz.sum(axis=0)
+        with np.errstate(invalid="ignore", divide="ignore"):
+            if ref == "ts":
+                rho_mean = gsw.rho((SA * dz).sum(axis=0) / H, (CT * dz).sum(axis=0) / H, 0.0)
+            else:
+                rho_mean = (rho * dz).sum(axis=0) / H
+            pea = (G * (rho_mean - rho) * zc * dz).sum(axis=0) / H
+        pea[H <= 0] = np.nan
+        out.append(pea)
+    return out
 
 
 def pea(ds, tidx=0, zmin=None, zmax=None, slab=100, ref="ts"):
     """PEA for one time record of an avg/his dataset. Returns a 2D DataArray on the rho grid."""
+    return pea_ranges(ds, tidx, [(zmin, zmax)], slab, ref)[0]
+
+
+def pea_ranges(ds, tidx=0, ranges=((None, None),), slab=100, ref="ts"):
+    """PEA for several (zmin, zmax) ranges of one time record, sharing the gsw computations.
+
+    Returns a list of 2D DataArrays, one per range.
+    """
     if int(ds.Vtransform) != 2:
         raise ValueError(f"Only Vtransform=2 is supported, got {int(ds.Vtransform)}")
-    out = np.full(ds.lon_rho.shape, np.nan)
+    out = [np.full(ds.lon_rho.shape, np.nan) for _ in ranges]
     hc = float(ds.hc)
-    for j in range(0, out.shape[0], slab):
-        sl = slice(j, min(j + slab, out.shape[0]))
+    for j in range(0, out[0].shape[0], slab):
+        sl = slice(j, min(j + slab, out[0].shape[0]))
         zeta = ds.zeta.isel(ocean_time=tidx, eta_rho=sl)
         h = ds.h.isel(eta_rho=sl)
         zw = z_levels(zeta, h, ds.s_w.values, ds.Cs_w.values, hc)
@@ -71,10 +88,11 @@ def pea(ds, tidx=0, zmin=None, zmax=None, slab=100, ref="ts"):
         salt = ds.salt.isel(ocean_time=tidx, eta_rho=sl).values.astype("float64")
         lon = ds.lon_rho.isel(eta_rho=sl).values
         lat = ds.lat_rho.isel(eta_rho=sl).values
-        out[sl] = pea_slab(temp, salt, zw, zr, lon, lat, zmin, zmax, ref)
-    out = np.where(ds.mask_rho.values == 1, out, np.nan)
-    return xr.DataArray(
-        out, dims=("eta_rho", "xi_rho"),
+        for o, v in zip(out, pea_slab_ranges(temp, salt, zw, zr, lon, lat, ranges, ref)):
+            o[sl] = v
+    mask = ds.mask_rho.values == 1
+    return [xr.DataArray(
+        np.where(mask, o, np.nan), dims=("eta_rho", "xi_rho"),
         coords={"lon_rho": ds.lon_rho, "lat_rho": ds.lat_rho},
         name="pea", attrs={"long_name": "potential energy anomaly", "units": "J m-3"},
-    )
+    ) for o in out]
