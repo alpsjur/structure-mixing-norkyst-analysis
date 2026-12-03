@@ -292,3 +292,12 @@ Compared `|u|` from `norkyst_avg_0090.nc` (`sqrt(u_avg^2 + v_avg^2)`) against th
 | `Vestavind_F` | 0.089 | 0.157 | 0.089 – 0.243 | 1.75 |
 
 **Takeaway**: `his` speeds are 1.32× to 3.42× higher than `avg` speeds on this day. Even in the Norwegian Coastal Current, tides, inertial oscillations, and sub-daily wind shifts rotate `(u, v)` over 24 hours so that daily averaging in `avg` cancels out much of the instantaneous speed. Using `his` is therefore important for realistic current speeds in idealized runs.
+
+## 2026-12-03: realistic `str_a` reference values (`docs/farm_str_a.csv`)
+
+`str_a` is read from the ROMS grid file at startup and is not written to `norkyst_avg_*.nc`, `norkyst_his_*.nc`, or `norkyst_rst.nc` (only `str_cd = 0.63`, `gls_c4 = 0.45`, and grid metrics `pm`, `pn` are in the output).
+
+Computed reference `str_a` values for all six wind farms and saved them to `docs/farm_str_a.csv` using `A_cell = 1 / (pm * pn)` from `norkyst_avg_0001.nc`, exact `n_turbines` and wet-cell masks from `/lustre/storeB/project/nwp/havvind/structure_mixing/masks/windfarm_masks.nc`, and the foundation frontal widths (`spar`: `1 × 20 m = 20 m`, `semisub`: `4 × 12.375 m = 49.5 m`):
+
+- **1-turbine cell** (`2.86e-5 – 3.22e-5 m⁻¹` for `spar`; `7.09e-5 – 7.98e-5 m⁻¹` for `semisub`): `frontal_width / mean_cell_area`.
+- **Farm-averaged** (`3.72e-6 – 4.72e-6 m⁻¹` for `spar`; `9.21e-6 – 1.17e-5 m⁻¹` for `semisub`): `n_turbines * frontal_width / total_farm_mask_area` (with `n_turbines_dropped` = 1 in `Sorvest_F` and 2 in `Vestavind_B` outside the cohesive sector masks, <1% effect).
