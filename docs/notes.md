@@ -258,3 +258,37 @@ signal-to-noise analysis, not just a visual noise-level comparison.
 own day-to-day scatter) for farm-only vs. farm+downstream, rather than relying on visual
 smoothness alone, to confirm the extra averaging is not simply diluting a real signal that
 happens to be concentrated near the farm.
+
+## 2026-12-03: farm vertical resolution and `his` vs. `avg` current speeds (for idealized model setup)
+
+Checked two properties of the `wakeref` run to design an extraction of farm-averaged `(z, t)` profiles (`rho`, `temp`, `salt`, `speed`) for parameterizing idealized model runs:
+
+### 1. Native ROMS `s_rho` vertical spacing at the wind farms
+
+From `mean_wakeref_2022-05.nc` and `windfarm_masks.nc`, the bathymetry and `s_rho` spacing in the top 200 m are:
+
+| Farm | Depth range `h` (m) | Median `h` (m) | `s_rho` levels in top 200 m | `dz` near surface (m) | `dz` at 50 m (m) | `dz` at 150 m (m) |
+|---|---|---|---|---|---|---|
+| `Nordavind_D` | 197 – 235 | 211 | 38 | 0.72 | 5.06 | 12.20 |
+| `Nordavind_C` | 261 – 309 | 280 | 34 | 0.80 | 5.39 | 14.71 |
+| `Nordvest_C` | 205 – 286 | 252 | 35 | 0.77 | 5.41 | 13.92 |
+| `Sorvest_F` | 53 – 65 | 60 | 40 | 0.39 | 2.85 | 2.08 |
+| `Vestavind_B` | 314 – 378 | 355 | 31 | 0.85 | 6.00 | 16.08 |
+| `Vestavind_F` | 257 – 280 | 266 | 34 | 0.78 | 5.13 | 14.80 |
+
+This motivates a piecewise fixed-depth grid `zfix` over `0–200 m`: `1 m` in `0–30 m`, `2.5 m` in `30–100 m`, and `5 m` in `100–200 m` (78 levels), matching surface resolution without heavily oversampling deeper layers.
+
+### 2. Surface current speed: `avg` vs. 3-hourly `his` (day `0090`, `wakeref`)
+
+Compared `|u|` from `norkyst_avg_0090.nc` (`sqrt(u_avg^2 + v_avg^2)`) against the 8 3-hourly snapshots in `norkyst_his_0090.nc` (`sqrt(u^2 + v^2)` computed per snapshot, then averaged over the farm and day) at the surface `s_rho` level:
+
+| Farm | `avg` (m/s) | `his` mean (m/s) | `his` min–max (m/s) | `his / avg` |
+|---|---|---|---|---|
+| `Nordavind_D` | 0.116 | 0.180 | 0.074 – 0.315 | 1.56 |
+| `Nordavind_C` | 0.057 | 0.136 | 0.090 – 0.241 | 2.39 |
+| `Nordvest_C` | 0.115 | 0.179 | 0.115 – 0.264 | 1.55 |
+| `Sorvest_F` | 0.038 | 0.131 | 0.057 – 0.228 | 3.42 |
+| `Vestavind_B` | 0.139 | 0.183 | 0.168 – 0.209 | 1.32 |
+| `Vestavind_F` | 0.089 | 0.157 | 0.089 – 0.243 | 1.75 |
+
+**Takeaway**: `his` speeds are 1.32× to 3.42× higher than `avg` speeds on this day. Even in the Norwegian Coastal Current, tides, inertial oscillations, and sub-daily wind shifts rotate `(u, v)` over 24 hours so that daily averaging in `avg` cancels out much of the instantaneous speed. Using `his` is therefore important for realistic current speeds in idealized runs.
