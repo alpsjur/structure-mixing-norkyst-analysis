@@ -37,3 +37,10 @@ Location: `/lustre/storeB/project/nwp/havvind/structure_mixing/processed/` (sibl
 - Made by `scripts/computations/make_turbulence.py` using `analysis/turbulence.py`, one file per run (incl. wakeref) and month, from the 3-hourly `his` files.
 - Same depth ranges as the current files (`0_25`, `25_130`). Per range: `tke_<r>` (m2 s-2), `gls_<r>` (mean psi), `eps_<r>` (mean of `gls**1.5` per record, i.e. dissipation, m2 s-3), `H_<r>` (m). Daily value = mean of the 8 records 03:00-24:00 (the 00:00 record of file 0001 is skipped), each depth-averaged first. `ocean_time` is the mean of those records (about 13:30, not 12:00), so pair runs by day, not by exact stamp with avg files.
 - Combine ranges with `H` weights as for the current files. Monthly means and anomalies can be made by averaging/differencing the daily fields (linear).
+
+
+## 3-hourly wind-farm profile files: `profiles_<farm>_<run>.nc`
+- Subfolder `farm_profiles/` within `processed/full/` (typically `wakeref` only, for background state / idealized model setup).
+- Made by `scripts/computations/make_farm_profiles.py` using `analysis/farm_profiles.py`, one file per farm and run, from the 3-hourly `his` files (deduplicated by `ocean_time` via `his_index`).
+- Dims `(ocean_time, z)` on a piecewise `0-200 m` grid relative to the instantaneous sea surface: `1 m` (`0-30 m`), `2.5 m` (`30-100 m`), `5 m` (`100-200 m`), 78 levels, `NaN` below seabed.
+- Variables: `temp`, `salt`, `rho` (potential density at `p = 0`), `speed` (`|u|`), `speed3` (`|u|^3`), `tke`, `gls`, `eps` (`gls**1.5`), `AKs`, and `B` (`-AKs * N^2`), each stored with `_mean`, `_std`, `_p10`, `_p50`, `_p90`, plus `n_valid`.

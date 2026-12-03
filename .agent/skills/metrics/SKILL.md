@@ -73,3 +73,7 @@ Two definitions are used. Compute both from the 3-hourly `his` fields (`temp, sa
 ### TS diagrams (farm, monthly)
 - `analysis/ts.py`, `scripts/computations/make_ts_farm.py` -> `ts_<farm>_<run>_<YYYY-MM>.nc` (default `<processed>/ts/`; `files/ts/` on the VM). Per farm cell on fixed depths (0-150 m, 5 m, layer centres; NaN below the seabed): potential temperature and practical salinity for wakeref (`*_ref` = `mean_wakeref`) and run (`*_run` = `mean_wakeref + anom_<run>`), and the anomaly `dtemp`, `dsalt` on wakeref depths (use these for differences; the mean file uses all timestamps, the anomaly matched days).
 - Plot with `gsw` (SA, CT, sigma0). Plotting: `scripts/plotting/ts_farm_monthly.py` -> `figures/ts_farm/<farm>/ts_<run>_<YYYY-MM>.png` (one month per figure; TS overlay wakeref grey vs run coloured by depth with farm-mean profiles, and dT, dS, dsigma0 profiles with 10-90 % shading).
+
+### Farm vertical profiles (3-hourly, 0-200 m)
+- `analysis/farm_profiles.py`, `scripts/computations/make_farm_profiles.py` -> `profiles_<farm>_<run>.nc` (default `<processed>/full/farm_profiles/`, typically `wakeref` from 3-hourly `his` files).
+- All nonlinear quantities (`rho` at `p = 0` via `gsw`, `speed = |u|`, `speed3 = |u|^3`, `eps = gls**1.5`, and buoyancy production `B = -AKs * N^2` on `s_w` using `rho0 = 1025`) are computed per wet farm cell and 3-hourly snapshot before interpolating to the piecewise `0-200 m` `z` grid (`1 m` / `2.5 m` / `5 m` relative to `zeta`) and taking farm statistics (`mean`, `std`, `p10`, `p50`, `p90`, `n_valid`).
