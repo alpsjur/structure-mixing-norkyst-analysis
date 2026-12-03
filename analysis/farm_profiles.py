@@ -6,10 +6,11 @@ import numpy as np
 import xarray as xr
 
 from analysis.current import v_to_rho
-from analysis.pea import z_levels
+from analysis.pea import G, z_levels
 from analysis.ts import farm_bbox, to_fixed_z
 
-VARIABLES = ("temp", "salt", "rho", "speed", "tke", "gls", "eps")
+RHO0 = 1025.0
+VARIABLES = ("temp", "salt", "rho", "speed", "speed3", "tke", "gls", "eps", "AKs", "B")
 
 
 def zgrid_piecewise():
@@ -97,13 +98,21 @@ def extract_farm_record(ds, tidx, info, zfix):
     u_rho = u_to_rho_slice(np.nan_to_num(u_raw), info["first_xi"], info["last_xi"])[:, msub]
     v_rho = v_to_rho(np.nan_to_num(v_raw), info["first_eta"], info["last_eta"])[:, msub]
     speed = np.hypot(u_rho, v_rho)
+    speed3 = speed ** 3
 
     tke = ds.tke.isel(ocean_time=tidx, eta_rho=es, xi_rho=xs).values[:, msub].astype("float64")
     gls = ds.gls.isel(ocean_time=tidx, eta_rho=es, xi_rho=xs).values[:, msub].astype("float64")
     eps = np.maximum(gls, 0.0) ** 1.5
+    aks = ds.AKs.isel(ocean_time=tidx, eta_rho=es, xi_rho=xs).values[:, msub].astype("float64")
 
-    fields_rho = {"temp": temp, "salt": salt, "rho": rho, "speed": speed}
-    fields_w = {"tke": tke, "gls": gls, "eps": eps}
+    n2 = np.empty_like(aks)
+    n2[1:-1] = -(G / RHO0) * (rho[1:] - rho[:-1]) / (zr_rel[1:] - zr_rel[:-1])
+    n2[0] = n2[1]
+    n2[-1] = n2[-2]
+    b_prod = -aks * n2
+
+    fields_rho = {"temp": temp, "salt": salt, "rho": rho, "speed": speed, "speed3": speed3}
+    fields_w = {"tke": tke, "gls": gls, "eps": eps, "AKs": aks, "B": b_prod}
 
     out = {}
     n_valid = None
@@ -130,18 +139,24 @@ def build_dataset(records, times, zfix, farm, run, n_cells, gls_units=""):
         "salt": "1",
         "rho": "kg m-3",
         "speed": "m s-1",
+        "speed3": "m3 s-3",
         "tke": "m2 s-2",
         "gls": gls_units,
         "eps": "m2 s-3",
+        "AKs": "m2 s-1",
+        "B": "m2 s-3",
     }
     long_names = {
         "temp": "potential temperature",
         "salt": "practical salinity",
         "rho": "potential density (p = 0 dbar)",
         "speed": "current speed sqrt(u^2 + v^2)",
+        "speed3": "cubed current speed |u|^3",
         "tke": "turbulent kinetic energy",
         "gls": "generic length scale (psi)",
         "eps": "turbulent dissipation rate (gls^1.5)",
+        "AKs": "vertical eddy diffusivity for scalars (AKs)",
+        "B": "buoyancy production (-AKs * N^2)",
     }
     stats = ("mean", "std", "p10", "p50", "p90")
 
