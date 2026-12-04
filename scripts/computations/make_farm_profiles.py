@@ -1,6 +1,6 @@
-"""Extract 3-hourly farm-averaged (z, t) profiles from ROMS his files.
+"""Extract farm-averaged (z, t) profiles from ROMS his files.
 
-Variables per wet farm cell (computed per 3-hourly snapshot before farm averaging):
+Variables per wet farm cell (computed per snapshot before farm averaging):
 temp, salt, rho (potential density at p = 0), speed (|u|), speed3 (|u|^3),
 tke, gls, eps (gls^1.5), AKs, and B (-AKs * N^2).
 Interpolated to a piecewise 0-200 m z-grid relative to the sea surface:
@@ -24,23 +24,27 @@ import numpy as np
 import xarray as xr
 
 from analysis.farm_profiles import build_dataset, extract_farm_record, prepare_farms, zgrid_piecewise
-from analysis.io import BASE, MASKS, OUTDIR, farm_names, his_index
+from analysis.io import MASKS, farm_names, his_index, set_dirs
 
 
 def main():
     p = argparse.ArgumentParser(description=__doc__.split("\n")[0])
+    p.add_argument("--set", default="full", help="experiment set: full, case1, case2 (default: full)")
     p.add_argument("--run", default="wakeref", help="run name (default: wakeref)")
     p.add_argument("--farms", nargs="+", default=None, help="default: all farms")
     p.add_argument("--masks", default=MASKS)
-    p.add_argument("--outdir", default=f"{OUTDIR}/farm_profiles")
+    p.add_argument("--outdir", default=None, help="default: <processed>/<set>/farm_profiles")
     p.add_argument("--max-files", type=int, default=None, help="limit number of his files (for testing)")
     a = p.parse_args()
 
-    files = sorted(glob.glob(f"{BASE}/{a.run}/norkyst_his_*.nc"))
+    exp_dir, proc_dir = set_dirs(a.set)
+    outdir = a.outdir or f"{proc_dir}/farm_profiles"
+
+    files = sorted(glob.glob(f"{exp_dir}/{a.run}/norkyst_his_*.nc"))
     if a.max_files is not None:
         files = files[: a.max_files]
     if not files:
-        raise FileNotFoundError(f"No his files found in {BASE}/{a.run}/")
+        raise FileNotFoundError(f"No his files found in {exp_dir}/{a.run}/")
 
     index = his_index(files)
     times_sorted = sorted(index)
@@ -68,7 +72,7 @@ def main():
                 for farm in farms:
                     records[farm].append(extract_farm_record(ds, tidx, prepared[farm], zfix))
 
-    out = Path(a.outdir)
+    out = Path(outdir)
     out.mkdir(parents=True, exist_ok=True)
     for farm in farms:
         ds_out = build_dataset(
