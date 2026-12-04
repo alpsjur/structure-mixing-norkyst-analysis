@@ -5,7 +5,13 @@ description: Precomputed quantities. Use these instead of recomputing from raw a
 
 # Precomputed files
 
-Location: `/lustre/storeB/project/nwp/havvind/structure_mixing/processed/` (sibling of `experiments/`). Open as described in `norkyst-data`.
+Location: `/lustre/storeB/project/nwp/havvind/structure_mixing/processed/<set>/<product>/` (sibling of `experiments/<set>/<run>/`), with `<set>` = `full`, `case1` or `case2`. Open as described in `norkyst-data`. In code: `analysis.io.OUTDIR` is `processed/full`; `set_dirs("case2")` returns the experiments and processed directories of a case set. All files below are in `processed/full/` unless stated otherwise.
+
+## Case-set files (`case1`, `case2`)
+- `processed/<set>/pea<depth>/pea_<run>_<set>.nc` (`pea50`, ...; `pea/` for the whole column), made by `scripts/computations/make_pea_case.py` (`--zmin -50 -150 --zmax 0` makes several ranges in one pass) from the hourly `his` files, including the ramp-up records of `his_0000` (from 18:00 the day before the case start). Same variable and attributes as the monthly PEA files below, but hourly records (one per unique `ocean_time`) and one file per run.
+- `processed/<set>/current/current_<run>_<set>.nc`, made by `scripts/computations/make_current_case.py`: hourly records (incl. ramp-up, one per unique `ocean_time`), one file per run (incl. wakeref). Same variables, ranges (`0_25`, `25_130`) and `H` weights as the monthly current files below.
+- `processed/<set>/turbulence/turbulence_<run>_<set>.nc`, made by `scripts/computations/make_turbulence_case.py`: hourly records, same variables and ranges as the monthly turbulence files below (`tke`, `gls`, `eps`, `H`). Caveat: `tke`/`gls` are reset to their minimum (tke ~1e-8) in the first record of each segment: the first stamp (18:00 the day before the case) and the case-start stamp (00:00 on the first case day, taken from `his_0001`; the real value is in the last record of `his_0000`). Drop these two records when plotting or averaging turbulence (done in `case_farm_timeseries.py`).
+- Run all with `scripts/scheduling/qsub_case.sh`.
 
 ## Monthly anomaly files: `anom_<run>_<YYYY-MM>.nc`
 - Live in subfolder `anom/` within the processed data directory.
@@ -33,7 +39,7 @@ Location: `/lustre/storeB/project/nwp/havvind/structure_mixing/processed/` (sibl
 
 
 ## Daily depth-range mean turbulence files: `turbulence_<run>_<YYYY-MM>.nc`
-- Subfolder `turbulence/` within the processed data directory (not yet generated on the HPC; only a test file exists in `files/test/`).
+- Subfolder `turbulence/` within the processed data directory (full set: all runs incl. wakeref, Feb-Aug).
 - Made by `scripts/computations/make_turbulence.py` using `analysis/turbulence.py`, one file per run (incl. wakeref) and month, from the 3-hourly `his` files.
 - Same depth ranges as the current files (`0_25`, `25_130`). Per range: `tke_<r>` (m2 s-2), `gls_<r>` (mean psi), `eps_<r>` (mean of `gls**1.5` per record, i.e. dissipation, m2 s-3), `H_<r>` (m). Daily value = mean of the 8 records 03:00-24:00 (the 00:00 record of file 0001 is skipped), each depth-averaged first. `ocean_time` is the mean of those records (about 13:30, not 12:00), so pair runs by day, not by exact stamp with avg files.
 - Combine ranges with `H` weights as for the current files. Monthly means and anomalies can be made by averaging/differencing the daily fields (linear).

@@ -6,8 +6,13 @@ description: Information about Norkyst ROMS raw output from the offshore wind fa
 # Norkyst wind-farm mixing output
 
 ## Experiments / runs
-Base path: `/lustre/storeB/project/nwp/havvind/structure_mixing/experiments/<run>/`
+Base path: `/lustre/storeB/project/nwp/havvind/structure_mixing/experiments/<set>/<run>/`
 (read-only for Copilot).
+
+Current sets:
+- `full`: full-period production set (all runs)
+- `case1`: case period set (all runs; same folder/file pattern as `case2`)
+- `case2`: case period set (all runs)
 
 | Run | Meaning |
 |---|---|
@@ -20,10 +25,22 @@ All three runs include the atmospheric wake. Differences from `wakeref` therefor
 Runs may have different numbers of files (some may still be running). Check with
 `ls` and use the common time range before comparing runs.
 
+Case periods:
+- **Case 1:** 2022-04-16 to 2022-04-19
+- **Case 2:** 2022-08-09 to 2022-08-12
+
+Case design (both `case1` and `case2`):
+- Wind-farm forcing ramps up over 6 hours.
+- Ramp-up is complete at `00:00:00` on the first case day.
+- Ramp-up therefore starts at `18:00:00` the day before case start.
+- Ramp-up data are in `norkyst_his_0000.nc`.
+
 ## File types 
-- Period: 2022-02-02 to 2022-08-31 (211 days). Full runs have 211 avg and 211 his files, one per day.
+- `full` period: 2022-02-02 to 2022-08-31 (211 days). Full runs have 211 avg and 211 his files, one per day.
 - `norkyst_avg_NNNN.nc`: 1 time record per file (daily mean, stamped 12:00), ~3.6 GB. Vars: `u, v, w, omega, temp, salt, zeta, ubar, vbar`. No turbulence fields.
-- `norkyst_his_NNNN.nc`: 3-hourly snapshots, ~33-39 GB. File 0001 has 9 records (2022-02-02 00:00 to 02-03 00:00); later files have 8 (03:00 to 24:00 of the day). Adds `AKs, tke, gls, Uwind, Vwind`. Use for TKE/mixing.
+- `norkyst_his_NNNN.nc`: history snapshots with set-dependent time resolution. Adds `AKs, tke, gls, Uwind, Vwind`; use for TKE/mixing.
+  - `full`: 3-hourly snapshots (`Δt = 10800 s`). File `0001` has 9 records (00:00 to next-day 00:00); later files have 8 (03:00 to 24:00 of the day).
+  - `case1` / `case2`: hourly snapshots (`Δt = 3600 s`).
 - `norkyst_rst.nc` (~411 GB restart file) is also in each run directory.
 - Match records by `ocean_time` (seconds since 1970, proleptic_gregorian), not by file number.
 
