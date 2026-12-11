@@ -3,17 +3,18 @@
 Layout: 6 farm rows (ordered north to south) x 3 columns:
     wakeref | spar - wakeref | semisub - wakeref
 
-Supports potential density anomaly (sigma0, default), buoyancy frequency
-squared (N2), turbulent kinetic energy (tke), dissipation (eps), and current
-speed (speed), with wakeref pycnocline depth, structure drafts (130 m spar,
-25 m semisub), and the 6-hour ramp-up period marked.
+Supports potential density anomaly (sigma0, default), buoyancy frequency squared (N2),
+squared vertical shear (shear), gradient Richardson number (Ri = N2 / S2), turbulent
+kinetic energy (tke), dissipation (eps), and current speed (speed), with wakeref
+pycnocline depth, structure drafts (130 m spar, 25 m semisub), and the 6-hour ramp-up
+period marked.
 
 Reads:  <processed>/<case>/farm_profiles/profiles_<farm>_<run>.nc
 Output: figures/farm_profiles/<var>_<case>_hovmoller.png
 
 Usage (repo root):
     python scripts/plotting/case_farm_hovmoller.py
-    python scripts/plotting/case_farm_hovmoller.py case1 case2 --var sigma0 N2 tke eps speed
+    python scripts/plotting/case_farm_hovmoller.py case1 case2 --var sigma0 N2 shear Ri tke eps speed
 """
 import argparse
 import os
@@ -31,7 +32,7 @@ import matplotlib.patheffects as pe
 import matplotlib.pyplot as plt
 import numpy as np
 import xarray as xr
-from matplotlib.colors import LogNorm
+from matplotlib.colors import LogNorm, SymLogNorm
 
 from analysis.io import MASKS, farm_names, set_dirs
 from map_example import save_fig
@@ -41,13 +42,7 @@ CASE_START = {
     "case1": np.datetime64("2022-04-16T00:00"),
     "case2": np.datetime64("2022-08-09T00:00"),
 }
-G = 9.81
-RHO0 = 1025.0
-
-
-def compute_n2(rho, depth):
-    """Buoyancy frequency squared (s-2) from potential density (nz, nt) and depth > 0."""
-    return (G / RHO0) * np.gradient(rho, depth, axis=0)
+RI_CRIT = 0.25
 
 
 def load_case_profiles(case, farms, indir=None):
@@ -98,11 +93,29 @@ def plot_case(case, var, farms, datasets, min_dsigma):
                 sigma0_run = datasets[run][farm].rho_mean.values.T - 1000.0
                 diff_fields[run][farm] = sigma0_run - sigma0_ref
         elif var == "N2":
-            n2_ref = compute_n2(rho_ref, depth)
+            n2_ref = ds_ref.N2_mean.values.T
             ref_fields[farm] = n2_ref
             for run in ("spar", "semisub"):
-                rho_run = datasets[run][farm].rho_mean.values.T
-                diff_fields[run][farm] = compute_n2(rho_run, depth) - n2_ref
+                diff_fields[run][farm] = datasets[run][farm].N2_mean.values.T - n2_ref
+        elif var == "shear":
+            s2_ref = ds_ref.S2_mean.values.T
+            ref_fields[farm] = s2_ref
+            for run in ("spar", "semisub"):
+                diff_fields[run][farm] = datasets[run][farm].S2_mean.values.T - s2_ref
+        elif var == "Ri":
+            # Never average/difference Ri arithmetically in general, but a direct diff is used here
+            # only for visual illustration; prefer the N2/shear panels for quantitative comparison.
+            s2_ref = ds_ref.S2_mean.values
+            n2_ref = ds_ref.N2_mean.values
+            with np.errstate(divide="ignore", invalid="ignore"):
+                ri_ref = np.where(s2_ref > 1e-12, n2_ref / s2_ref, np.nan).T
+            ref_fields[farm] = ri_ref
+            for run in ("spar", "semisub"):
+                s2_run = datasets[run][farm].S2_mean.values
+                n2_run = datasets[run][farm].N2_mean.values
+                with np.errstate(divide="ignore", invalid="ignore"):
+                    ri_run = np.where(s2_run > 1e-12, n2_run / s2_run, np.nan).T
+                diff_fields[run][farm] = ri_run - ri_ref
         elif var in ("tke", "eps"):
             vname = f"{var}_mean"
             bad = bad_mask(t)
@@ -139,6 +152,17 @@ def plot_case(case, var, farms, datasets, min_dsigma):
         ref_label = r"$N^2$ (s$^{-2}$)"
         diff_label = r"$\Delta N^2$ (s$^{-2}$)"
         var_title = r"Buoyancy frequency $N^2$"
+    elif var == "shear":
+        ref_kw = {"cmap": cmocean.cm.thermal, "norm": LogNorm(vmin=1e-6, vmax=1e-2)}
+        ref_label = r"$S^2$ (s$^{-2}$)"
+        diff_label = r"$\Delta S^2$ (s$^{-2}$)"
+        var_title = r"Squared vertical shear $S^2$"
+    elif var == "Ri":
+        ref_kw = {"cmap": cmocean.cm.balance, "norm": SymLogNorm(linthresh=RI_CRIT, vmin=-10.0, vmax=10.0, base=10)}
+        ref_extend = "both"
+        ref_label = r"Gradient Richardson number $Ri = N^2/S^2$ (critical: 0.25)"
+        diff_label = r"$\Delta Ri$"
+        var_title = "Gradient Richardson number"
     elif var == "tke":
         ref_kw = {"cmap": cmocean.cm.thermal, "norm": LogNorm(vmin=1e-7, vmax=1e-2)}
         ref_label = r"TKE (m$^2$ s$^{-2}$)"
@@ -175,7 +199,7 @@ def plot_case(case, var, farms, datasets, min_dsigma):
         t = times[farm]
         depth = depths[farm]
         z_pyc = pyc_depths[farm]
-        ref_data = np.clip(ref_fields[farm], 1e-12, None) if var in ("N2", "tke", "eps") else ref_fields[farm]
+        ref_data = np.clip(ref_fields[farm], 1e-12, None) if var in ("N2", "shear", "tke", "eps") else ref_fields[farm]
 
         panels = [
             (axes[i, 0], ref_data, ref_kw, None),
@@ -230,7 +254,7 @@ def plot_case(case, var, farms, datasets, min_dsigma):
 def main():
     p = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     p.add_argument("cases", nargs="*", default=["case1", "case2"], help="case sets to plot (default: case1 case2)")
-    p.add_argument("--var", nargs="+", choices=("sigma0", "N2", "tke", "eps", "speed"), default=["sigma0"], help="variables to plot")
+    p.add_argument("--var", nargs="+", choices=("sigma0", "N2", "shear", "Ri", "tke", "eps", "speed"), default=["sigma0"], help="variables to plot")
     p.add_argument("--indir", default=None, help="override directory with profiles_*.nc")
     p.add_argument("--masks", default=MASKS)
     p.add_argument("--min-dsigma", type=float, default=0.15, help="min column delta(sigma0) for pycnocline (kg m-3)")
