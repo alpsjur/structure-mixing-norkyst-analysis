@@ -36,10 +36,12 @@ def eta_dim(da):
 
 def his_index(files):
     """{ocean_time (s): (file, record)} over his files; a stamp in two files is used once (later file wins)."""
+    import netCDF4
+
     index = {}
     for f in files:
-        with xr.open_dataset(f, decode_times=False) as ds:
-            for i, t in enumerate(ds.ocean_time.values):
+        with netCDF4.Dataset(f) as ds:
+            for i, t in enumerate(ds["ocean_time"][:]):
                 index[float(t)] = (f, i)
     return index
 
