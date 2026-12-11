@@ -1,4 +1,9 @@
-"""Farm-averaged vertical profiles (z, t) on fixed depths from 3-hourly ROMS his output."""
+"""Farm-averaged vertical profiles (z, t) on fixed depths from 3-hourly ROMS his output.
+
+Variables computed per wet farm cell and snapshot: temp, salt, rho, speed, speed3, tke, gls, eps,
+AKs, B (buoyancy production), N2 (squared buoyancy frequency), and S2 (squared vertical shear),
+before interpolating to the piecewise fixed z grid and taking farm statistics.
+"""
 import warnings
 
 import gsw
@@ -10,7 +15,7 @@ from analysis.pea import G, z_levels
 from analysis.ts import farm_bbox, to_fixed_z
 
 RHO0 = 1025.0
-VARIABLES = ("temp", "salt", "rho", "speed", "speed3", "tke", "gls", "eps", "AKs", "B")
+VARIABLES = ("temp", "salt", "rho", "speed", "speed3", "tke", "gls", "eps", "AKs", "B", "N2", "S2")
 
 
 def zgrid_piecewise():
@@ -111,8 +116,17 @@ def extract_farm_record(ds, tidx, info, zfix):
     n2[-1] = n2[-2]
     b_prod = -aks * n2
 
+    s2 = np.empty_like(aks)
+    s2[1:-1] = (
+        (u_rho[1:] - u_rho[:-1]) / (zr_rel[1:] - zr_rel[:-1])
+    ) ** 2 + (
+        (v_rho[1:] - v_rho[:-1]) / (zr_rel[1:] - zr_rel[:-1])
+    ) ** 2
+    s2[0] = s2[1]
+    s2[-1] = s2[-2]
+
     fields_rho = {"temp": temp, "salt": salt, "rho": rho, "speed": speed, "speed3": speed3}
-    fields_w = {"tke": tke, "gls": gls, "eps": eps, "AKs": aks, "B": b_prod}
+    fields_w = {"tke": tke, "gls": gls, "eps": eps, "AKs": aks, "B": b_prod, "N2": n2, "S2": s2}
 
     out = {}
     n_valid = None
@@ -145,6 +159,8 @@ def build_dataset(records, times, zfix, farm, run, n_cells, gls_units=""):
         "eps": "m2 s-3",
         "AKs": "m2 s-1",
         "B": "m2 s-3",
+        "N2": "s-2",
+        "S2": "s-2",
     }
     long_names = {
         "temp": "potential temperature",
@@ -157,6 +173,8 @@ def build_dataset(records, times, zfix, farm, run, n_cells, gls_units=""):
         "eps": "turbulent dissipation rate (gls^1.5)",
         "AKs": "vertical eddy diffusivity for scalars (AKs)",
         "B": "buoyancy production (-AKs * N^2)",
+        "N2": "squared buoyancy frequency N^2 = -(g/rho0) d(rho)/dz",
+        "S2": "squared vertical shear S^2 = (du/dz)^2 + (dv/dz)^2",
     }
     stats = ("mean", "std", "p10", "p50", "p90")
 
