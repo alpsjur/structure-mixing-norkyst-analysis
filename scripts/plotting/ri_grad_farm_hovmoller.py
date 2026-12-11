@@ -1,18 +1,15 @@
-"""Hovmoller plots of flux Richardson number Rf = -B / P_d for all wind farms.
+"""Hovmoller plots of gradient Richardson number Ri = N^2 / S^2 for all wind farms.
 
-P_d = 0.5 * str_cd * str_a * speed3_mean, using structure parameters from docs/farm_str_a.csv
-(farm-averaged str_a by default, or 1-turbine cell str_a with --cell-scale).
-Depth is limited to the structure draft (25 m for semisub, 130 m for spar).
-Plotted on a symmetric log scale around Rf = 1 (-B = P_d) with pycnocline depth and focus periods.
+N^2 = -(g/rho0) d(rho)/dz, S^2 = (du/dz)^2 + (dv/dz)^2, both on s_w interfaces (see
+analysis/farm_profiles.py). Local, nonlinear quantity; Ri < 0.25 is the shear-instability
+criterion. Plotted on a symmetric log scale centred on Ri = 0.25, with pycnocline depth
+and focus periods, over the full 0-200 m water column.
 
-Output: figures/farm_profiles/rf_<structure>_<run>_hovmoller.png
+Output: figures/farm_profiles/ri_grad_<run>_hovmoller.png
 
 Usage (repo root):
-    python scripts/plotting/rf_farm_hovmoller.py --structure semisub
-    python scripts/plotting/rf_farm_hovmoller.py --structure spar
+    python scripts/plotting/ri_grad_farm_hovmoller.py
 """
-import argparse
-import csv
 import os
 import sys
 
@@ -20,6 +17,7 @@ os.environ.setdefault("HDF5_USE_FILE_LOCKING", "FALSE")
 sys.path.insert(0, ".github/skills/figure-style")
 sys.path.insert(0, ".")
 
+import argparse
 from pathlib import Path
 
 import cmocean
@@ -28,43 +26,28 @@ import matplotlib.patheffects as pe
 import matplotlib.pyplot as plt
 import numpy as np
 import xarray as xr
-from matplotlib.colors import LogNorm
+from matplotlib.colors import SymLogNorm
 
 from analysis.io import MASKS, OUTDIR, farm_names
 from map_example import save_fig
 from scripts.plotting.density_farm_hovmoller import FOCUS_PERIODS, pycnocline_depth
 
-DRAFTS = {"semisub": 25.0, "spar": 130.0}
-STR_CSV = Path("docs/farm_str_a.csv")
-
-
-def load_str_params(structure, cell_scale=False):
-    """Return {farm: (str_cd, str_a)} from docs/farm_str_a.csv."""
-    col = f"str_a_1turb_{structure}_m-1" if cell_scale else f"str_a_farm_avg_{structure}_m-1"
-    out = {}
-    with STR_CSV.open() as f:
-        for row in csv.DictReader(f):
-            out[row["farm"]] = (float(row["str_cd"]), float(row[col]))
-    return out
+RI_CRIT = 0.25
 
 
 def main():
     p = argparse.ArgumentParser(description=__doc__.split("\n")[0])
-    p.add_argument("--structure", choices=("semisub", "spar"), default="semisub")
     p.add_argument("--run", default="wakeref", help="run name (default: wakeref)")
     p.add_argument("--indir", default=f"{OUTDIR}/farm_profiles", help="directory with profiles_*.nc")
     p.add_argument("--masks", default=MASKS)
-    p.add_argument("--cell-scale", action="store_true", help="use 1-turbine cell str_a instead of farm-averaged")
     p.add_argument("--min-dsigma", type=float, default=0.15, help="min column delta(sigma0) for pycnocline (kg m-3)")
     a = p.parse_args()
 
-    draft = DRAFTS[a.structure]
-    str_params = load_str_params(a.structure, cell_scale=a.cell_scale)
     masks = xr.open_dataset(a.masks)
     farms = farm_names(masks)
     indir = Path(a.indir)
 
-    norm = LogNorm(vmin=1e-3, vmax=1e3)
+    norm = SymLogNorm(linthresh=RI_CRIT, vmin=-10.0, vmax=10.0, base=10)
     fig, axes = plt.subplots(
         len(farms),
         1,
@@ -78,24 +61,19 @@ def main():
     for ax, farm in zip(axes, farms):
         ds = xr.open_dataset(indir / f"profiles_{farm}_{a.run}.nc")
         t = ds.ocean_time.values
-        depth_full = -ds.z.values
-        sigma0_full = (ds.rho_mean.values - 1000.0).T
-        z_pyc = pycnocline_depth(sigma0_full, depth_full, smooth=True, min_dsigma=a.min_dsigma)
+        depth = -ds.z.values
+        n2 = ds.N2_mean.values.T
+        s2 = ds.S2_mean.values.T
+        sigma0 = (ds.rho_mean.values - 1000.0).T
+        z_pyc = pycnocline_depth(sigma0, depth, smooth=True, min_dsigma=a.min_dsigma)
 
-        in_draft = depth_full <= draft
-        depth = depth_full[in_draft]
-        b_mean = ds.B_mean.values[:, in_draft].T
-        sp3 = ds.speed3_mean.values[:, in_draft].T
-
-        cd, str_a = str_params[farm]
-        p_d = 0.5 * cd * str_a * sp3
         with np.errstate(divide="ignore", invalid="ignore"):
-            rf = np.where((p_d > 1e-12) & (b_mean < 0), -b_mean / p_d, np.nan)
+            ri = np.where(s2 > 1e-12, n2 / s2, np.nan)
 
         pcm = ax.pcolormesh(
             t,
             depth,
-            rf,
+            ri,
             cmap=cmocean.cm.balance,
             norm=norm,
             shading="auto",
@@ -103,7 +81,7 @@ def main():
         )
         ax.plot(
             t,
-            np.where(z_pyc <= draft, z_pyc, np.nan),
+            z_pyc,
             color="black",
             linewidth=1.0,
             alpha=0.85,
@@ -117,7 +95,7 @@ def main():
                 t_mid = t0 + (t1 - t0) / 2
                 ax.text(
                     t_mid,
-                    -0.03 * draft,
+                    -6,
                     label,
                     ha="center",
                     va="bottom",
@@ -131,21 +109,16 @@ def main():
         ax.set_facecolor("#e8e8e8")
 
     axes[0].invert_yaxis()
-    axes[0].set_ylim(draft, 0)
+    axes[0].set_ylim(200, 0)
     axes[-1].xaxis.set_major_locator(mdates.MonthLocator())
     axes[-1].xaxis.set_major_formatter(mdates.DateFormatter("%b %Y"))
     axes[-1].set_xlabel("Time")
 
     cbar = fig.colorbar(pcm, ax=axes, extend="both", pad=0.02, aspect=35)
-    cbar.set_label(r"Flux Richardson number $R_f = -B / P_d$")
+    cbar.set_label(r"Gradient Richardson number $Ri = N^2 / S^2$ (critical: 0.25)")
 
-    scale_lbl = "1-turbine cell" if a.cell_scale else "farm-averaged"
-    fig.suptitle(
-        f"Flux Richardson number ({a.structure}, {scale_lbl} $a$, {a.run}, 3-hourly)",
-        fontsize=12,
-    )
-    suffix = "_cell" if a.cell_scale else ""
-    save_fig(fig, f"rf_{a.structure}{suffix}_{a.run}_hovmoller", "farm_profiles")
+    fig.suptitle(f"Gradient Richardson number ({a.run}, 3-hourly)", fontsize=12)
+    save_fig(fig, f"ri_grad_{a.run}_hovmoller", "farm_profiles")
     plt.close(fig)
 
 

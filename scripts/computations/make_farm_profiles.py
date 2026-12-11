@@ -2,7 +2,8 @@
 
 Variables per wet farm cell (computed per snapshot before farm averaging):
 temp, salt, rho (potential density at p = 0), speed (|u|), speed3 (|u|^3),
-tke, gls, eps (gls^1.5), AKs, and B (-AKs * N^2).
+tke, gls, eps (gls^1.5), AKs, B (-AKs * N^2), N2 (squared buoyancy frequency),
+and S2 (squared vertical shear).
 Interpolated to a piecewise 0-200 m z-grid relative to the sea surface:
 1 m (0-30 m), 2.5 m (30-100 m), 5 m (100-200 m).
 Stores mean, std, p10, p50, p90, and n_valid per (ocean_time, z) in one NetCDF per farm.
