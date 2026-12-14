@@ -240,7 +240,7 @@ def plot_farm(case, farm, var, datasets, outroot, isopycnal_target=None):
             continue
         seen.add(l)
         h2.append(h); l2.append(l)
-    axes[0].legend(h2, l2, loc="upper left", ncol=2, fontsize=7, frameon=True,
+    axes[0].legend(h2, l2, loc="upper left", ncol=1, fontsize=7, frameon=True,
                    framealpha=0.85, borderaxespad=0.2)
 
     farm_label = farm.replace("_", " ")
