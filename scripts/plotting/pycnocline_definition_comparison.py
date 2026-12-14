@@ -230,7 +230,7 @@ def plot_farm(case, farm, var, datasets, outroot, isopycnal_target=None):
     axes[-1].xaxis.set_major_formatter(mdates.DateFormatter("%d %b"))
     axes[-1].set_xlabel("Time")
 
-    # single legend
+    # single legend (upper-left, covers ramp-up period rather than data)
     handles, labels = axes[0].get_legend_handles_labels()
     # dedupe while preserving order
     seen = set()
@@ -240,11 +240,11 @@ def plot_farm(case, farm, var, datasets, outroot, isopycnal_target=None):
             continue
         seen.add(l)
         h2.append(h); l2.append(l)
-    fig.legend(h2, l2, loc="upper center", ncol=3, fontsize=8, frameon=True,
-               bbox_to_anchor=(0.5, 1.02))
+    axes[0].legend(h2, l2, loc="upper left", ncol=2, fontsize=7, frameon=True,
+                   framealpha=0.85, borderaxespad=0.2)
 
     farm_label = farm.replace("_", " ")
-    fig.suptitle(f"{case} {farm_label} — {var} with pycnocline/MLD definitions (wakeref)", fontsize=11, y=1.06)
+    fig.suptitle(f"{case} {farm_label} — {var} with pycnocline/MLD definitions (wakeref)", fontsize=11)
     outdir = Path(outroot) / case
     outdir.mkdir(parents=True, exist_ok=True)
     outname = f"{case}_{farm}_{var}_definitions"
