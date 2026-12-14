@@ -62,6 +62,11 @@ Two definitions are used. Compute both from the 3-hourly `his` fields (`temp, sa
 ### Wind-farm means
 - Farm masks: `<farm>` in `windfarm_masks.nc` (six farms: Nordavind_D, Nordavind_C, Nordvest_C, Sorvest_F, Vestavind_B, Vestavind_F; `<farm>_sectors` are for sector analysis). Daily farm mean = NaN-aware mean over mask cells (all cells weighted equally) of the daily field; slice to the mask bounding box before loading.
 
+### Mixed-layer / pycnocline depth
+- **Definition (project default):** density-threshold mixed-layer depth (D3), de Boyer Montégut et al. (2004) style: shallowest depth where `sigma0(z) >= sigma0(z_ref) + Δsigma0`, with `z_ref = 10 m` (mean over a ±5 m band) and `Δsigma0 = 0.03 kg m-3`. `sigma0 = rho - 1000` from potential density (`rho`, p=0) on the farm/profile depth grid (depth positive downward). This is the base of the surface mixed layer (upper boundary of stratification), not the pycnocline-core max-gradient.
+- Rationale: the earlier max-`d(sigma0)/dz` (max-N2) line can jump to a deeper secondary gradient in diffuse/two-layer profiles (e.g. case2 Nordvest C / Vestavind B), while the D3 MLD tracks the upper stratified interface relevant to turbine-driven mixing; it also behaves well for single-pycnocline farms (Nordavind C/D). See `notes/pycnocline_definitions.md` for the alternatives considered (including PEA-connected measures).
+- Implementation: `analysis/stratification.mld_threshold` (and `max_dsigma_dz`/`max_n2`/`shallowest_n2_peak`/`n2_moment`/`pea_*` for diagnostics). Use `mld_threshold` for the reported MLD/pycnocline line; keep parameters explicit (`delta`, `z_ref`).
+
 ## Anomalies
 - Response = run minus `wakeref`: `spar - wakeref`, `semisub - wakeref`, on identical timestamps.
 - Fixed `s` levels sit at slightly different depths in the two runs where `zeta` differs: interpolate to fixed z if depth-sensitive.

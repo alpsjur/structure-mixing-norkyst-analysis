@@ -6,7 +6,7 @@ Layout: 6 farm rows (ordered north to south) x 3 columns:
 Supports potential density anomaly (sigma0, default), buoyancy frequency squared (N2),
 squared vertical shear (shear), gradient Richardson number (Ri = N2 / S2), turbulent
 kinetic energy (tke), dissipation (eps), and current speed (speed), with wakeref
-pycnocline depth, structure drafts (130 m spar, 25 m semisub), and the 6-hour ramp-up
+mixed-layer depth (density-threshold MLD, D3, default dSigma0=0.03 kg m-3), structure drafts (130 m spar, 25 m semisub), and the 6-hour ramp-up
 period marked.
 
 Reads:  <processed>/<case>/farm_profiles/profiles_<farm>_<run>.nc
@@ -61,7 +61,7 @@ def load_case_profiles(case, farms, indir=None):
     return out
 
 
-def plot_case(case, var, farms, datasets, min_dsigma):
+def plot_case(case, var, farms, datasets, delta_sigma=0.03, z_ref=10.0):
     t_start = CASE_START[case]
 
     ref_fields = {}
@@ -85,7 +85,7 @@ def plot_case(case, var, farms, datasets, min_dsigma):
 
         times[farm] = t
         depths[farm] = depth
-        pyc_depths[farm] = pycnocline_depth(sigma0_ref, depth, smooth=True, min_dsigma=min_dsigma)
+        pyc_depths[farm] = pycnocline_depth(sigma0_ref, depth, delta=delta_sigma, z_ref=z_ref)
 
         if var == "sigma0":
             ref_fields[farm] = sigma0_ref
@@ -257,7 +257,10 @@ def main():
     p.add_argument("--var", nargs="+", choices=("sigma0", "N2", "shear", "Ri", "tke", "eps", "speed"), default=["sigma0"], help="variables to plot")
     p.add_argument("--indir", default=None, help="override directory with profiles_*.nc")
     p.add_argument("--masks", default=MASKS)
-    p.add_argument("--min-dsigma", type=float, default=0.15, help="min column delta(sigma0) for pycnocline (kg m-3)")
+    p.add_argument("--delta-sigma", type=float, default=0.03,
+                   help="density threshold for MLD/pycnocline (kg m-3, default: 0.03)")
+    p.add_argument("--z-ref", type=float, default=10.0,
+                   help="near-surface reference depth for MLD (m, default: 10)")
     a = p.parse_args()
 
     masks = xr.open_dataset(a.masks)
@@ -266,7 +269,7 @@ def main():
     for case in a.cases:
         datasets = load_case_profiles(case, farms, indir=a.indir)
         for var in a.var:
-            plot_case(case, var, farms, datasets, a.min_dsigma)
+            plot_case(case, var, farms, datasets, delta_sigma=a.delta_sigma, z_ref=a.z_ref)
 
 
 if __name__ == "__main__":

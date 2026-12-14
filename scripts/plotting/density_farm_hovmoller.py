@@ -26,6 +26,7 @@ import numpy as np
 import xarray as xr
 
 from analysis.io import MASKS, OUTDIR, farm_names
+from analysis.stratification import mld_threshold
 from map_example import save_fig
 
 FOCUS_PERIODS = {
@@ -34,31 +35,20 @@ FOCUS_PERIODS = {
 }
 
 
-def pycnocline_depth(sigma0, depth, smooth=True, min_dsigma=0.05):
-    """Depth (m, positive down) of max vertical density gradient d(sigma0)/d(depth).
+def pycnocline_depth(sigma0, depth, delta=0.03, z_ref=10.0, z_ref_tol=5.0):
+    """Mixed-layer depth (m, positive down) from a density threshold.
 
-    sigma0 has shape (nz, nt). If smooth=True, applies a 24-h (8-step) rolling mean in time
-    and masks timestamps where column delta(sigma0) < min_dsigma.
+    Project default definition (D3): shallowest depth where
+    sigma0(z) >= sigma0(z_ref) + delta, with z_ref averaged over +/- z_ref_tol.
+    See notes/pycnocline_definitions.md and .agent/skills/metrics/SKILL.md.
     """
-    field = sigma0
-    if smooth:
-        da = xr.DataArray(sigma0, dims=("z", "t")).rolling(t=8, center=True, min_periods=1).mean()
-        field = da.values
-
-    grad = np.gradient(field, depth, axis=0)
-    # Ignore bottom NaN boundary artefacts where np.gradient spreads NaN one level upward
-    valid = np.isfinite(grad)
-    z_pyc = np.full(field.shape[1], np.nan)
-    for k in range(field.shape[1]):
-        ok = valid[:, k]
-        if not np.any(ok):
-            continue
-        col = field[:, k]
-        if min_dsigma is not None and (np.nanmax(col) - np.nanmin(col)) < min_dsigma:
-            continue
-        idx = np.argmax(grad[ok, k])
-        z_pyc[k] = depth[ok][idx]
-    return z_pyc
+    return mld_threshold(
+        sigma0,
+        depth,
+        delta=delta,
+        z_ref=z_ref,
+        z_ref_tol=z_ref_tol,
+    )
 
 
 def main():
@@ -66,8 +56,10 @@ def main():
     p.add_argument("--run", default="wakeref", help="run name (default: wakeref)")
     p.add_argument("--indir", default=f"{OUTDIR}/farm_profiles", help="directory with profiles_*.nc")
     p.add_argument("--masks", default=MASKS)
-    p.add_argument("--raw-pycno", action="store_true", help="skip smoothing and weak-stratification mask")
-    p.add_argument("--min-dsigma", type=float, default=0.15, help="min column delta(sigma0) to show pycnocline (kg m-3)")
+    p.add_argument("--delta-sigma", type=float, default=0.03,
+                   help="density threshold for MLD (kg m-3, default: 0.03)")
+    p.add_argument("--z-ref", type=float, default=10.0,
+                   help="near-surface reference depth for MLD (m, default: 10)")
     a = p.parse_args()
 
     masks = xr.open_dataset(a.masks)
@@ -107,8 +99,8 @@ def main():
         z_pyc = pycnocline_depth(
             sigma0,
             depth,
-            smooth=not a.raw_pycno,
-            min_dsigma=None if a.raw_pycno else a.min_dsigma,
+            delta=a.delta_sigma,
+            z_ref=a.z_ref,
         )
         ax.plot(
             t,
